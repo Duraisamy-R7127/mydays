@@ -1,27 +1,53 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { validationResult } = require('express-validator');
 const User = require('../models/User');
 const PinConfig = require('../models/PinConfig');
 const generateToken = require('../utils/generateToken');
 
-const DEFAULT_PIN = '0730';
+const getConfiguredPin = () => {
+  const raw = typeof process.env.APP_PIN === 'string' ? process.env.APP_PIN.trim() : '';
+  return /^\d{4}$/.test(raw) ? raw : '3790';
+};
 
 const ensurePinConfig = async () => {
+  const activePin = getConfiguredPin();
+  const envDigest = crypto.createHash('sha256').update(activePin).digest('hex');
+
   let config = await PinConfig.findOne();
-  if (config) return config;
+  if (config) {
+    if (config.envDigest !== envDigest) {
+      config.pinHash = await bcrypt.hash(activePin, 12);
+      config.envDigest = envDigest;
+      await config.save();
+    }
+    return config;
+  }
 
   let user = await User.findOne().sort({ createdAt: 1 });
   if (!user) {
     const randomPass = await bcrypt.hash(`mydays_${Date.now()}`, 12);
-    user = await User.create({
-      name: 'MY-DAYS User',
-      email: 'workspace@mydays.local',
-      password: randomPass,
-    });
+    try {
+      user = await User.create({
+        name: 'MY-DAYS User',
+        email: 'workspace@mydays.local',
+        password: randomPass,
+      });
+    } catch (err) {
+      if (err.code === 11000) {
+        user = await User.findOne({ email: 'workspace@mydays.local' }) || await User.findOne();
+      } else {
+        throw err;
+      }
+    }
   }
 
-  const pinHash = await bcrypt.hash(DEFAULT_PIN, 12);
-  config = await PinConfig.create({ userId: user._id, pinHash });
+  const pinHash = await bcrypt.hash(activePin, 12);
+  config = await PinConfig.findOneAndUpdate(
+    { userId: user._id },
+    { $setOnInsert: { userId: user._id, pinHash, envDigest } },
+    { upsert: true, new: true }
+  );
   return config;
 };
 
