@@ -1,0 +1,10 @@
+const express = require('express');
+const { exportTasksCSV, exportProjectsCSV, exportBackup, importBackup } = require('../controllers/exportController');
+const { protect } = require('../middleware/authMiddleware');
+const router = express.Router();
+router.use(protect);
+router.get('/tasks.csv', exportTasksCSV);
+router.get('/projects.csv', exportProjectsCSV);
+router.get('/backup', exportBackup);
+router.post('/import', importBackup);
+module.exports = router;
