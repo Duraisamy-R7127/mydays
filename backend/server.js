@@ -8,7 +8,20 @@ connectDB();
 
 const app = express();
 
-app.use(cors({ origin: process.env.CLIENT_URL || CLIENT_URL, credentials: true }));
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((u) => u.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+app.use(cors({
+  origin: (origin, cb) => {
+    if (!origin || allowedOrigins.includes(origin.replace(/\/+$/, ''))) {
+      return cb(null, true);
+    }
+    cb(new Error('Not allowed by CORS'));
+  },
+  credentials: true,
+}));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -22,6 +35,7 @@ app.use('/api/export', require('./routes/exportRoutes'));
 app.post('/api/import/backup', require('./middleware/authMiddleware').protect, require('./controllers/exportController').importBackup);
 app.use('/api/sample', require('./routes/sampleRoutes'));
 
+app.get('/', (req, res) => res.json({ success: true, message: 'MY-DAYS API is running' }));
 app.get('/api/health', (req, res) => res.json({ success: true, message: 'MY-DAYS API is running' }));
 
 app.use(errorHandler);

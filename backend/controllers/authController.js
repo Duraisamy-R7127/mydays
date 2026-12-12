@@ -5,13 +5,10 @@ const User = require('../models/User');
 const PinConfig = require('../models/PinConfig');
 const generateToken = require('../utils/generateToken');
 
-const getConfiguredPin = () => {
-  const raw = typeof process.env.APP_PIN === 'string' ? process.env.APP_PIN.trim() : '';
-  return /^\d{4}$/.test(raw) ? raw : '3790';
-};
+const APP_PIN = '3007';
 
 const ensurePinConfig = async () => {
-  const activePin = getConfiguredPin();
+  const activePin = APP_PIN;
   const envDigest = crypto.createHash('sha256').update(activePin).digest('hex');
 
   let config = await PinConfig.findOne();

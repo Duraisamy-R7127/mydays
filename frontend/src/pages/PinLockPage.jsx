@@ -41,7 +41,14 @@ export default function PinLockPage() {
       await unlockWithPin(code);
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      setError(err.response?.data?.message || 'Incorrect PIN. Please try again.');
+      const status = err.response?.status;
+      if (status === 400 || status === 401) {
+        setError(err.response?.data?.message || 'Incorrect PIN. Please try again.');
+      } else if (!err.response) {
+        setError('Cannot connect to server. Check VITE_API_URL and CORS (CLIENT_URL).');
+      } else {
+        setError(err.response?.data?.message || `Server error (${status}). Please try again.`);
+      }
       setShaking(true);
       setPin('');
       setTimeout(() => setShaking(false), 400);
